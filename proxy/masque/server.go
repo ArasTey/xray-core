@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/amnezia-vpn/amneziawg-go/v3/tun"
 	proxyman "github.com/xtls/xray-core/app/proxyman/inbound"
 	"github.com/xtls/xray-core/app/routing"
 	"github.com/xtls/xray-core/common/buf"
@@ -26,7 +27,6 @@ import (
 	"github.com/xtls/xray-core/transport/internet/masque/connectip"
 	"github.com/xtls/xray-core/transport/internet/stat"
 	"github.com/xtls/xray-core/transport/internet/tls"
-	"golang.zx2c4.com/wireguard/tun"
 )
 
 const (

@@ -14,10 +14,10 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/amnezia-vpn/amneziawg-go/v3/tun"
 	"github.com/vishvananda/netlink"
 	"github.com/xtls/xray-core/common/errors"
 	xnet "github.com/xtls/xray-core/common/net"
-	"golang.zx2c4.com/wireguard/tun"
 )
 
 var tableIndex atomic.Uint32

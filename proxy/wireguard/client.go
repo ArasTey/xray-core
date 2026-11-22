@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/amnezia-vpn/amneziawg-go/v3/device"
+	"github.com/amnezia-vpn/amneziawg-go/v3/tun"
 	dns "github.com/xtls/xray-core/app/dns/types"
 	"github.com/xtls/xray-core/app/policy"
 	proxyman "github.com/xtls/xray-core/app/proxyman/outbound"
@@ -24,8 +27,6 @@ import (
 	"github.com/xtls/xray-core/common/task"
 	"github.com/xtls/xray-core/core/runtime"
 	"github.com/xtls/xray-core/transport/internet"
-	"golang.zx2c4.com/wireguard/device"
-	"golang.zx2c4.com/wireguard/tun"
 )
 
 type Handler struct {
@@ -145,6 +146,50 @@ func NewClient(ctx context.Context, conf *DeviceConfig) (*Handler, error) {
 	bind.reserved = conf.Reserved
 	var cfg strings.Builder
 	cfg.WriteString("private_key=" + conf.SecretKey + "\n")
+	// AmneziaWG obfuscation parameters are DEVICE-level in the AWG UAPI and
+	// MUST come before the first "public_key=" line — after it the parser is
+	// in peer context and rejects them ("invalid UAPI peer key"). AWG
+	// profiles have exactly one peer, so read params from peers[0] and emit
+	// them here. Plain WireGuard profiles leave them zero → nothing written.
+	if len(conf.Peers) > 0 {
+		awgPeer := conf.Peers[0]
+		writeAWGUint := func(key string, v uint32) {
+			if v > 0 {
+				cfg.WriteString(key + "=" + strconv.FormatUint(uint64(v), 10) + "\n")
+			}
+		}
+		writeAWGRange := func(key string, values []uint32) {
+			if len(values) == 0 {
+				return
+			}
+			parts := make([]string, 0, len(values))
+			for _, v := range values {
+				parts = append(parts, strconv.FormatUint(uint64(v), 10))
+			}
+			cfg.WriteString(key + "=" + strings.Join(parts, ",") + "\n")
+		}
+		writeAWGString := func(key, v string) {
+			if v != "" {
+				cfg.WriteString(key + "=" + v + "\n")
+			}
+		}
+		writeAWGUint("jc", awgPeer.GetJunkPacketCount())
+		writeAWGUint("jmin", awgPeer.GetJunkPacketMinSize())
+		writeAWGUint("jmax", awgPeer.GetJunkPacketMaxSize())
+		writeAWGUint("s1", awgPeer.GetInitPacketJunkSize())
+		writeAWGUint("s2", awgPeer.GetResponsePacketJunkSize())
+		writeAWGRange("h1", awgPeer.GetInitPacketJunkHeader())
+		writeAWGRange("h2", awgPeer.GetResponsePacketJunkHeader())
+		writeAWGRange("h3", awgPeer.GetCookiePacketJunkHeader())
+		writeAWGRange("h4", awgPeer.GetTransportPacketJunkHeader())
+		// Mimic packets: a bad spec is dropped rather than failing the whole tunnel,
+		// because a malformed i1 only costs the decoy, not the handshake.
+		writeAWGString("i1", awgPeer.GetMimicPacket_1())
+		writeAWGString("i2", awgPeer.GetMimicPacket_2())
+		writeAWGString("i3", awgPeer.GetMimicPacket_3())
+		writeAWGString("i4", awgPeer.GetMimicPacket_4())
+		writeAWGString("i5", awgPeer.GetMimicPacket_5())
+	}
 	for _, peer := range conf.Peers {
 		cfg.WriteString("public_key=" + peer.PublicKey + "\n")
 		if peer.PreSharedKey != "" {
