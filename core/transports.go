@@ -2,6 +2,7 @@ package core
 
 import (
 	"github.com/xtls/xray-core/transport/internet"
+	"github.com/xtls/xray-core/transport/internet/anytls"
 	"github.com/xtls/xray-core/transport/internet/grpc"
 	"github.com/xtls/xray-core/transport/internet/httpupgrade"
 	"github.com/xtls/xray-core/transport/internet/hysteria"
@@ -27,6 +28,7 @@ var Transports = map[string]internet.Transport{
 	"masque":         {NewConfig: masque.NewConfig, Dial: masque.Dial, Listen: masque.Listen},
 	"xdrive":         {NewConfig: func() interface{} { return new(xdrive.Config) }, Dial: xdrive.Dial, Listen: xdrive.Serve},
 	"udp":            {NewConfig: func() interface{} { return new(udp.Config) }, Dial: udp.Dial, Listen: nil},
+	"anytls":         {NewConfig: func() interface{} { return new(anytls.Config) }, Dial: anytls.Dial, Listen: nil},
 }
 
 func init() {
