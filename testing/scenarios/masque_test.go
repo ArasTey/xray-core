@@ -81,8 +81,9 @@ func (masqueEcho) HandleConnection(conn net.Conn, dest net.Destination) {
 }
 
 func startMasqueServer(t *testing.T, h2 bool) (net.Port, [32]byte) {
-	dev, _, err := wireguard.CreateNetTUN([]netip.Addr{masqueServerV4, masqueServerV6}, nil, transmasque.MinPacketSize, masqueEcho{})
+	dev, _, stack, err := wireguard.CreateNetTUN([]netip.Addr{masqueServerV4, masqueServerV6}, nil, transmasque.MinPacketSize, false)
 	common.Must(err)
+	wireguard.CreateForwarder(stack, masqueEcho{}.HandleConnection)
 	t.Cleanup(func() { dev.Close() })
 
 	var current atomic.Pointer[connectip.Conn]

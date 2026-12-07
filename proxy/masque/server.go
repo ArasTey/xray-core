@@ -182,10 +182,14 @@ func NewServer(ctx context.Context, config *ServerConfig) (*Server, error) {
 	if content := session.ContentFromContext(ctx); content != nil {
 		s.sniffing = content.SniffingRequest
 	}
-	dev, _, _, err := wireguard.CreateNetTUN(local, nil, mtu, false)
+	dev, _, stack, err := wireguard.CreateNetTUN(local, nil, mtu, false)
 	if err != nil {
 		return nil, err
 	}
+	// The gvisor netstack only routes packets unless the forwarder is installed;
+	// without it, client TCP/UDP flows are never handed to the dispatcher.
+	wireguard.CreateForwarder(stack, s.HandleConnection)
+	wireguard.CreateICMPEchoResponder(stack)
 	s.dev = dev
 	return s, nil
 }
